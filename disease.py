@@ -10,6 +10,12 @@ import numpy as np
 import streamlit as st
 from streamlit_option_menu import option_menu
 
+from validation import parse_inputs
+
+
+def show_input_errors(errors):
+    st.error('Please fill in every field with a number:\n\n' + '\n'.join(f'- {e}' for e in errors))
+
 
 # loading the saved models/
 diabetes_model = pickle.load(open('saved model/diabetes_model.sav', 'rb'))
@@ -73,14 +79,24 @@ if (selected == 'Diabetes Prediction'):
     # creating a button for Prediction
     
     if st.button('Diabetes Test Result'):
-        diab_prediction = diabetes_model.predict([[Pregnancies, Glucose, BloodPressure, SkinThickness, Insulin, BMI, DiabetesPedigreeFunction, Age]])
-        
-        if (diab_prediction[0] == 1):
-          diab_diagnosis = 'The person is diabetic'
+        values, errors = parse_inputs({
+            'Number of Pregnancies': Pregnancies, 'Glucose Level': Glucose,
+            'Blood Pressure value': BloodPressure, 'Skin Thickness value': SkinThickness,
+            'Insulin Level': Insulin, 'BMI value': BMI,
+            'Diabetes Pedigree Function value': DiabetesPedigreeFunction, 'Age of the Person': Age,
+        })
+        if errors:
+            show_input_errors(errors)
         else:
-          diab_diagnosis = 'The person is not diabetic'
-        
-    st.success(diab_diagnosis)
+            diab_prediction = diabetes_model.predict([values])
+
+            if (diab_prediction[0] == 1):
+              diab_diagnosis = 'The person is diabetic'
+            else:
+              diab_diagnosis = 'The person is not diabetic'
+
+    if diab_diagnosis:
+        st.success(diab_diagnosis)
 
 
 
@@ -141,14 +157,26 @@ if (selected == 'Heart Disease Prediction'):
     # creating a button for Prediction
     
     if st.button('Heart Disease Test Result'):
-        heart_prediction = heart_disease_model.predict([np.array([age, sex, cp, trestbps, chol, fbs, restecg,thalach,exang,oldpeak,slope,ca,thal],dtype=float)])                          
-        
-        if (heart_prediction[0] == 1):
-          heart_diagnosis = 'The person is having heart disease'
+        values, errors = parse_inputs({
+            'Age': age, 'Sex': sex, 'Chest Pain types': cp, 'Resting Blood Pressure': trestbps,
+            'Serum Cholestoral in mg/dl': chol, 'Fasting Blood Sugar > 120 mg/dl': fbs,
+            'Resting Electrocardiographic results': restecg, 'Maximum Heart Rate achieved': thalach,
+            'Exercise Induced Angina': exang, 'ST depression induced by exercise': oldpeak,
+            'Slope of the peak exercise ST segment': slope, 'Major vessels colored by flourosopy': ca,
+            'thal': thal,
+        })
+        if errors:
+            show_input_errors(errors)
         else:
-          heart_diagnosis = 'The person does not have any heart disease'
-        
-    st.success(heart_diagnosis)
+            heart_prediction = heart_disease_model.predict([np.array(values, dtype=float)])
+
+            if (heart_prediction[0] == 1):
+              heart_diagnosis = 'The person is having heart disease'
+            else:
+              heart_diagnosis = 'The person does not have any heart disease'
+
+    if heart_diagnosis:
+        st.success(heart_diagnosis)
         
     
     
@@ -234,13 +262,26 @@ if (selected == "Parkinsons Prediction"):
     
     # creating a button for Prediction    
     if st.button("Parkinson's Test Result"):
-        parkinsons_prediction = parkinsons_model.predict([[fo, fhi, flo, Jitter_percent, Jitter_Abs, RAP, PPQ,DDP,Shimmer,Shimmer_dB,APQ3,APQ5,APQ,DDA,NHR,HNR,RPDE,DFA,spread1,spread2,D2,PPE]])                          
-        
-        if (parkinsons_prediction[0] == 1):
-          parkinsons_diagnosis = "The person has Parkinson's disease"
+        values, errors = parse_inputs({
+            'MDVP:Fo(Hz)': fo, 'MDVP:Fhi(Hz)': fhi, 'MDVP:Flo(Hz)': flo,
+            'MDVP:Jitter(%)': Jitter_percent, 'MDVP:Jitter(Abs)': Jitter_Abs, 'MDVP:RAP': RAP,
+            'MDVP:PPQ': PPQ, 'Jitter:DDP': DDP, 'MDVP:Shimmer': Shimmer, 'MDVP:Shimmer(dB)': Shimmer_dB,
+            'Shimmer:APQ3': APQ3, 'Shimmer:APQ5': APQ5, 'MDVP:APQ': APQ, 'Shimmer:DDA': DDA,
+            'NHR': NHR, 'HNR': HNR, 'RPDE': RPDE, 'DFA': DFA, 'spread1': spread1, 'spread2': spread2,
+            'D2': D2, 'PPE': PPE,
+        })
+        if errors:
+            show_input_errors(errors)
         else:
-          parkinsons_diagnosis = "The person does not have Parkinson's disease"
-        
-    st.success(parkinsons_diagnosis)
+            # the saved model is a scaler + SVC pipeline, so raw measurements go straight in
+            parkinsons_prediction = parkinsons_model.predict([values])
+
+            if (parkinsons_prediction[0] == 1):
+              parkinsons_diagnosis = "The person has Parkinson's disease"
+            else:
+              parkinsons_diagnosis = "The person does not have Parkinson's disease"
+
+    if parkinsons_diagnosis:
+        st.success(parkinsons_diagnosis)
 
 
