@@ -3,3 +3,4 @@ env1/
 __pycache__/
 *.pyc
 .idea/
+.venv/

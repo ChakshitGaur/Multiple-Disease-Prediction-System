@@ -55,6 +55,15 @@ Run the Streamlit application:
 streamlit run disease.py
 The application will open in your web browser. You can select a disease prediction module and enter the required medical information to receive a prediction.
 
+🧪 Tests
+pip install pytest
+python -m pytest -q
+The tests check the form parsing, that each saved model still predicts sensibly on its dataset, and that submitting an empty form shows a message instead of crashing.
+
+🔁 Retraining the Parkinson's model
+python train_parkinsons.py
+This trains a StandardScaler + linear SVC pipeline on dataset/parkinsons.csv (80/20 stratified split, about 90% accuracy on the held-out 20%) and saves it to saved model/parkinsons_model.sav. The scaler is stored inside the model, so the app passes raw measurements straight in.
+
 📌 Features
 - Simple and user-friendly interface
 - Prediction for multiple diseases
