@@ -64,6 +64,10 @@ The tests check the form parsing, that each saved model still predicts sensibly 
 python train_parkinsons.py
 This trains a StandardScaler + linear SVC pipeline on dataset/parkinsons.csv (80/20 stratified split, about 90% accuracy on the held-out 20%) and saves it to saved model/parkinsons_model.sav. The scaler is stored inside the model, so the app passes raw measurements straight in.
 
+🔁 Retraining the diabetes and heart models
+python train_models.py
+This retrains both with the installed scikit-learn (a linear SVC for diabetes, logistic regression for heart disease; 80/20 stratified split, about 77% and 80% accuracy on the held-out 20%) and saves them to saved model/. Run it again after upgrading scikit-learn: a model pickled by another version makes scikit-learn warn that its results "might be invalid", and the tests fail if that warning appears.
+
 📌 Features
 - Simple and user-friendly interface
 - Prediction for multiple diseases

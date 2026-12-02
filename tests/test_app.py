@@ -44,6 +44,20 @@ def test_parkinsons_model_detects_both_classes_on_raw_inputs():
     assert (pred == y).mean() > 0.85
 
 
+@pytest.mark.parametrize("name", ["diabetes", "heart_disease", "parkinsons"])
+def test_models_load_and_predict_without_any_warning(name):
+    """A model saved by another scikit-learn version, or fitted with column names, makes scikit-learn warn
+    ("results might be invalid" / "X does not have valid feature names"). Retrain with train_models.py or
+    train_parkinsons.py if this fails after a scikit-learn upgrade."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # any warning at all fails the test
+        model = load(name)
+        features = {"diabetes": 8, "heart_disease": 13, "parkinsons": 22}[name]
+        model.predict([[1.0] * features])  # a plain list of numbers, exactly how the app calls it
+
+
 @pytest.mark.parametrize("name,file,target,floor", [
     ("diabetes", "diabetes.csv", "Outcome", 0.75),
     ("heart_disease", "heart.csv", "target", 0.80),
