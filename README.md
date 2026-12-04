@@ -17,7 +17,7 @@ Multiple Disease Prediction System is a machine learning-based web application d
 - Scikit-learn
 - Pandas
 - NumPy
-- Pickle
+- skops (safe model files)
 
 ## 📂 Project Structure
 
@@ -30,12 +30,13 @@ Multiple-Disease-Prediction-System/
 │   └── parkinsons.csv
 │
 ├── saved model/
-│   ├── diabetes_model.sav
-│   ├── heart_disease_model.sav
-│   └── parkinsons_model.sav
+│   ├── diabetes_model.skops
+│   ├── heart_disease_model.skops
+│   └── parkinsons_model.skops
 │
 ├── tests/
 ├── .github/workflows/tests.yml
+├── modelio.py          # safe model save/load (skops, not pickle)
 ├── disease.py          # Streamlit app (pages are described by data)
 ├── validation.py
 ├── train_models.py
@@ -96,4 +97,6 @@ All three models are scikit-learn pipelines ending in logistic regression, so th
 - **Heart disease:** about 79% accuracy on a held-out 20%, cross-validated recall about 0.88.
 - **Parkinson's:** the data has 195 recordings of only 32 people, so evaluation is a 5-fold cross-validation grouped by person (about 71% accuracy; healthy people are recognised only about half the time). The earlier ~90% figure came from a random split that leaked the same person into train and test.
 
-Run these again after upgrading scikit-learn: a model pickled by another version makes scikit-learn warn that its results "might be invalid", and the tests fail if that warning appears.
+Models are stored in the [skops](https://skops.readthedocs.io) format rather than pickle, because unpickling a tampered file can run arbitrary code; the loader also rejects any type outside a small allowlist.
+
+Run these again after upgrading scikit-learn: a model saved by another version makes scikit-learn warn that its results "might be invalid", and the tests fail if that warning appears.

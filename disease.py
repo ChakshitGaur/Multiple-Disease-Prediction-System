@@ -5,12 +5,12 @@ Author: Chakshit Gaur
 Every page is described by data (the PAGES table below): its input fields, their allowed ranges and the saved
 model it uses. One generic function draws the form, validates it and shows the result.
 """
-import pickle
 from pathlib import Path
 
 import streamlit as st
 from streamlit_option_menu import option_menu
 
+from modelio import load_model as read_model
 from validation import parse_inputs
 
 MODEL_DIR = Path(__file__).resolve().parent / 'saved model'
@@ -34,7 +34,7 @@ PAGES = {
     'Diabetes Prediction': {
         'title': 'Diabetes Prediction using ML',
         'button': 'Diabetes Test Result',
-        'model': 'diabetes_model.sav',
+        'model': 'diabetes_model.skops',
         'columns': 3,
         'positive': 'The person is diabetic',
         'negative': 'The person is not diabetic',
@@ -49,7 +49,7 @@ PAGES = {
     'Heart Disease Prediction': {
         'title': 'Heart Disease Prediction using ML',
         'button': 'Heart Disease Test Result',
-        'model': 'heart_disease_model.sav',
+        'model': 'heart_disease_model.skops',
         'columns': 3,
         'positive': 'The person is having heart disease',
         'negative': 'The person does not have any heart disease',
@@ -75,7 +75,7 @@ PAGES = {
     'Parkinsons Prediction': {
         'title': "Parkinson's Disease Prediction using ML",
         'button': "Parkinson's Test Result",
-        'model': 'parkinsons_model.sav',
+        'model': 'parkinsons_model.skops',
         'columns': 5,
         'positive': "The person has Parkinson's disease",
         'negative': "The person does not have Parkinson's disease",
@@ -91,8 +91,7 @@ PAGES = {
 # --- helpers --------------------------------------------------------------------------------------------
 @st.cache_resource
 def load_model(filename):
-    with open(MODEL_DIR / filename, 'rb') as f:
-        return pickle.load(f)
+    return read_model(MODEL_DIR / filename)
 
 
 def describe(model, values, positive, negative):
@@ -152,7 +151,7 @@ def render(page_name):
 try:
     for page in PAGES.values():
         load_model(page['model'])
-except (OSError, pickle.UnpicklingError) as e:
+except (OSError, ValueError) as e:
     st.error(f'Could not load the saved models from "{MODEL_DIR}": {e}')
     st.stop()
 
