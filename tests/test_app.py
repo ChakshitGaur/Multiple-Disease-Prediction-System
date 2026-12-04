@@ -2,20 +2,19 @@
 
 Run:  python -m pytest -q
 """
-import pickle
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from modelio import load_model
 from validation import parse_inputs
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def load(name):
-    with open(ROOT / "saved model" / f"{name}_model.sav", "rb") as f:
-        return pickle.load(f)
+    return load_model(ROOT / "saved model" / f"{name}_model.skops")
 
 
 def dataset(file, target):
@@ -211,10 +210,32 @@ def test_missing_model_file_shows_an_error(monkeypatch, tmp_path):
 
     import streamlit as st
     st.cache_resource.clear()  # models loaded by earlier tests are cached for the whole process
-    shutil.copytree(ROOT, tmp_path / "app", ignore=shutil.ignore_patterns(".git", "__pycache__", "*.sav"))
+    shutil.copytree(ROOT, tmp_path / "app", ignore=shutil.ignore_patterns(".git", "__pycache__", "*.skops"))
     monkeypatch.chdir(tmp_path / "app")
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(tmp_path / "app" / "disease.py"), default_timeout=60).run()
     assert not at.exception
     assert at.error and "Could not load the saved models" in at.error[0].value
     st.cache_resource.clear()
+
+
+def test_model_loader_refuses_pickles_and_unexpected_types(tmp_path):
+    import os
+    import pickle
+
+    class Evil:
+        def __reduce__(self):  # would run a command if the file were unpickled
+            return (os.system, (f"touch {tmp_path / 'pwned'}",))
+
+    bad = tmp_path / "bad.skops"
+    bad.write_bytes(pickle.dumps(Evil()))
+    with pytest.raises(Exception):
+        load_model(bad)
+    assert not (tmp_path / "pwned").exists()
+
+    import skops.io as sio
+    from sklearn.feature_extraction.text import TfidfVectorizer  # fine in skops, but not on our allowlist
+    odd = tmp_path / "odd.skops"
+    sio.dump(TfidfVectorizer(dtype=float, tokenizer=str.split, token_pattern=None), odd)
+    with pytest.raises(ValueError, match="unexpected types"):
+        load_model(odd)

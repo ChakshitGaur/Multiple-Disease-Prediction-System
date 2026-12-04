@@ -11,7 +11,6 @@ the pipeline, instead of being learned as real readings. The app does the same f
 Run it again whenever scikit-learn is upgraded: a model pickled by another version makes scikit-learn warn.
 (The Parkinson's model has its own script: train_parkinsons.py.)
 """
-import pickle
 import sys
 from pathlib import Path
 
@@ -24,6 +23,8 @@ from sklearn.metrics import accuracy_score, classification_report
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+
+from modelio import save_model
 
 ROOT = Path(__file__).resolve().parent
 
@@ -49,8 +50,8 @@ def heart_model():
 
 # name -> (dataset file, target column, model builder, saved file, preprocessing of the raw features)
 MODELS = {
-    "diabetes": ("diabetes.csv", "Outcome", diabetes_model, "diabetes_model.sav", zeros_to_nan),
-    "heart": ("heart.csv", "target", heart_model, "heart_disease_model.sav", lambda X: np.array(X, dtype=float)),
+    "diabetes": ("diabetes.csv", "Outcome", diabetes_model, "diabetes_model.skops", zeros_to_nan),
+    "heart": ("heart.csv", "target", heart_model, "heart_disease_model.skops", lambda X: np.array(X, dtype=float)),
 }
 
 
@@ -74,8 +75,7 @@ def train(name):
 
     model = build().fit(X, y)  # the saved model learns from every row
     path = ROOT / "saved model" / saved
-    with open(path, "wb") as f:
-        pickle.dump(model, f)
+    save_model(model, path)
     print(f"  saved {path.relative_to(ROOT)} (scikit-learn {sklearn.__version__})")
 
 

@@ -1,4 +1,4 @@
-"""Retrain the Parkinson's model and save it to `saved model/parkinsons_model.sav`.
+"""Retrain the Parkinson's model and save it to `saved model/parkinsons_model.skops`.
 
 Run:  python train_parkinsons.py
 
@@ -10,7 +10,6 @@ same person in both the training and the test set and overstate the accuracy, so
 cross-validation that keeps every person entirely on one side (grouped by the `name` column). Healthy people
 are only 25% of the rows, so the classes are weighted to compensate.
 """
-import pickle
 from pathlib import Path
 
 import pandas as pd
@@ -20,9 +19,11 @@ from sklearn.model_selection import GroupKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from modelio import save_model
+
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "dataset" / "parkinsons.csv"
-MODEL = ROOT / "saved model" / "parkinsons_model.sav"
+MODEL = ROOT / "saved model" / "parkinsons_model.skops"
 
 
 def load_data():
@@ -45,8 +46,7 @@ def main():
     print(classification_report(y, pred, digits=3))
 
     model = build_model().fit(X, y)  # the saved model learns from every row
-    with open(MODEL, "wb") as f:
-        pickle.dump(model, f)
+    save_model(model, MODEL)
     print(f"saved {MODEL.relative_to(ROOT)}")
 
 
