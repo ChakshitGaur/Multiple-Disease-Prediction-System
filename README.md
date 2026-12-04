@@ -34,31 +34,44 @@ Multiple-Disease-Prediction-System/
 │   ├── heart_disease_model.sav
 │   └── parkinsons_model.sav
 │
+├── tests/
+├── .github/workflows/tests.yml
 ├── disease.py
+├── validation.py
+├── train_models.py
+├── train_parkinsons.py
 ├── requirements.txt
 ├── .gitignore
 └── README.md
+```
 
 ## ⚠️ Disclaimer
 
 This project is developed for educational purposes only. The predictions provided by this application should not be considered medical advice or a professional medical diagnosis. Please consult a qualified healthcare professional for medical advice, diagnosis, or treatment.
 
-⚙️ Installation
-Clone the repository:
+## ⚙️ Installation
+
+```bash
 git clone https://github.com/ChakshitGaur/Multiple-Disease-Prediction-System.git
 cd Multiple-Disease-Prediction-System
-Install the required libraries:
 pip install -r requirements.txt
+```
 
-▶️ How to Run
-Run the Streamlit application:
+## ▶️ How to Run
+
+```bash
 streamlit run disease.py
+```
+
 The application will open in your web browser. You can select a disease prediction module and enter the required medical information to receive a prediction.
 
-🧪 Tests
-pip install pytest
+## 🧪 Tests
+
+```bash
 python -m pytest -q
-The tests check the form parsing, that each saved model still predicts sensibly on its dataset, and that submitting an empty form shows a message instead of crashing.
+```
+
+The same tests run on every push via GitHub Actions (`.github/workflows/tests.yml`). The tests check the form parsing, that each saved model still predicts sensibly on its dataset, and that empty, non-numeric (`nan`, `inf`) and out-of-range input shows a message instead of crashing.
 
 🔁 Retraining the Parkinson's model
 python train_parkinsons.py
