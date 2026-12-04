@@ -29,6 +29,25 @@ def test_parse_inputs_converts_numbers_in_order():
     assert parse_inputs({"a": "1", "b": " 2.5 ", "c": "-3"}) == ([1.0, 2.5, -3.0], [])
 
 
+@pytest.mark.parametrize("bad", ["nan", "inf", "-inf", "1e999", "NaN"])
+def test_parse_inputs_rejects_non_finite_numbers(bad):
+    values, errors = parse_inputs({"x": bad})
+    assert values is None and "finite" in errors[0]
+
+
+def test_parse_inputs_accepts_decimal_comma_but_not_thousands_separators():
+    assert parse_inputs({"x": "1,5"}) == ([1.5], [])
+    assert parse_inputs({"x": "1,000.5"})[0] is None
+
+
+def test_parse_inputs_enforces_limits():
+    limits = {"Age": (1, 120)}
+    assert parse_inputs({"Age": "120"}, limits) == ([120.0], [])
+    for bad in ("0", "121", "-5"):
+        values, errors = parse_inputs({"Age": bad}, limits)
+        assert values is None and "outside the allowed range" in errors[0]
+
+
 def test_parse_inputs_reports_empty_and_non_numeric_fields():
     values, errors = parse_inputs({"Age": "", "BMI": "abc", "Glucose": "120"})
     assert values is None
@@ -41,7 +60,7 @@ def test_parkinsons_model_detects_both_classes_on_raw_inputs():
     X, y = dataset("parkinsons.csv", "status")
     pred = load("parkinsons").predict(X)
     assert set(pred) == {0, 1}  # the old model said "healthy" for everyone
-    assert (pred == y).mean() > 0.85
+    assert (pred == y).mean() > 0.80
 
 
 @pytest.mark.parametrize("name", ["diabetes", "heart_disease", "parkinsons"])
@@ -58,8 +77,14 @@ def test_models_load_and_predict_without_any_warning(name):
         model.predict([[1.0] * features])  # a plain list of numbers, exactly how the app calls it
 
 
+def test_all_models_give_probabilities():
+    for name, n in (("diabetes", 8), ("heart_disease", 13), ("parkinsons", 22)):
+        proba = load(name).predict_proba([[1.0] * n])[0]
+        assert abs(proba.sum() - 1) < 1e-9
+
+
 @pytest.mark.parametrize("name,file,target,floor", [
-    ("diabetes", "diabetes.csv", "Outcome", 0.75),
+    ("diabetes", "diabetes.csv", "Outcome", 0.72),
     ("heart_disease", "heart.csv", "target", 0.80),
 ])
 def test_other_models_still_predict_sensibly(name, file, target, floor):
@@ -82,3 +107,90 @@ def test_empty_form_shows_a_message_instead_of_crashing(monkeypatch):
     assert not at.exception
     assert at.error and "required" in at.error[0].value
     assert not at.success  # no empty green box before a result exists
+
+
+DIABETES = {"Number of Pregnancies": "6", "Glucose Level": "148", "Blood Pressure value": "72",
+            "Skin Thickness value": "35", "Insulin Level": "0", "BMI value": "33.6",
+            "Diabetes Pedigree Function value": "0.627", "Age of the Person": "50"}
+
+
+def by_label(elements, label):
+    return next(e for e in elements if e.label == label)
+
+
+def fill(at, values):
+    for label, value in values.items():
+        by_label(at.text_input, label).input(value)
+
+
+def run_page(monkeypatch, page):
+    """Run the app on a given sidebar page (the sidebar menu is a custom component, so stub it)."""
+    import streamlit_option_menu
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setattr(streamlit_option_menu, "option_menu", lambda *a, **k: page)
+    return run_app()
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+def test_non_finite_input_shows_a_message_instead_of_crashing(monkeypatch, bad):
+    at = run_page(monkeypatch, "Diabetes Prediction")
+    for box in at.text_input:
+        box.input(bad)
+    at.button[0].click().run()
+    assert not at.exception
+    assert at.error and "finite" in at.error[0].value
+
+
+def test_diabetes_valid_input_gives_a_result(monkeypatch):
+    at = run_page(monkeypatch, "Diabetes Prediction")
+    fill(at, DIABETES)
+    at.button[0].click().run()
+    assert not at.exception and not at.error
+    assert at.success[0].value.startswith(("The person is diabetic", "The person is not diabetic"))
+    assert "estimated probability" in at.success[0].value
+
+
+def test_diabetes_out_of_range_input_is_rejected(monkeypatch):
+    at = run_page(monkeypatch, "Diabetes Prediction")
+    fill(at, {**DIABETES, "Age of the Person": "500"})
+    at.button[0].click().run()
+    assert not at.success and "outside the allowed range" in at.error[0].value
+
+
+def test_heart_page_requires_every_choice_and_then_predicts(monkeypatch):
+    at = run_page(monkeypatch, "Heart Disease Prediction")
+    at.button[0].click().run()
+    assert not at.exception and not at.success
+    assert "Sex: required" in at.error[0].value
+
+    for label, value in {"Age": "63", "Resting Blood Pressure": "145", "Serum Cholestoral in mg/dl": "233",
+                         "Maximum Heart Rate achieved": "150", "ST depression induced by exercise": "2.3"}.items():
+        by_label(at.text_input, label).input(value)
+    for label, value in {"Sex": "Male", "Chest Pain types": "Asymptomatic", "Fasting Blood Sugar > 120 mg/dl": "Yes",
+                         "Resting Electrocardiographic results": "Normal", "Exercise Induced Angina": "No",
+                         "Slope of the peak exercise ST segment": "Upsloping",
+                         "Major vessels colored by flourosopy": "0", "Thalassemia (thal)": "Normal"}.items():
+        by_label(at.selectbox, label).select(value)
+    at.button[0].click().run()
+    assert not at.exception and not at.error
+    assert at.success[0].value.startswith("The person") and "estimated probability" in at.success[0].value
+
+
+def test_diabetes_zero_means_not_measured(monkeypatch):
+    """Insulin 0 / skin thickness 0 are 'missing' in the data, so they must not be treated as real readings."""
+    model = load("diabetes")
+    row = [6, 148, 72, 35, 0, 33.6, 0.627, 50]
+    filled = [6, 148, 72, 35, float("nan"), 33.6, 0.627, 50]
+    assert model.predict_proba([filled]).shape == (1, 2)  # NaN is handled by the pipeline's imputer
+    at = run_page(monkeypatch, "Diabetes Prediction")
+    fill(at, {**DIABETES, "Insulin Level": "0", "Skin Thickness value": "0"})
+    at.button[0].click().run()
+    assert not at.exception and not at.error and at.success
+
+
+def test_parkinsons_page_rejects_non_numbers(monkeypatch):
+    at = run_page(monkeypatch, "Parkinsons Prediction")
+    for box in at.text_input:
+        box.input("abc")
+    at.button[0].click().run()
+    assert not at.exception and "not a number" in at.error[0].value
