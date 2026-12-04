@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" width="110" alt="Multiple Disease Prediction logo"></p>
+
 # Multiple Disease Prediction System
 
 ## 📌 Description
