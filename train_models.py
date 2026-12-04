@@ -55,7 +55,7 @@ MODELS = {
 
 
 def load_data(file, target):
-    df = pd.read_csv(ROOT / "dataset" / file)
+    df = pd.read_csv(ROOT / "dataset" / file).drop_duplicates()  # heart.csv has one repeated row
     return df.drop(columns=[target]).to_numpy(), df[target].to_numpy()
 
 

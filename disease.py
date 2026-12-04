@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
-"""
-Created on Thurs May 04 14:24:51 2023
+"""Multiple Disease Prediction System - a Streamlit app for diabetes, heart disease and Parkinson's.
 
-@author: Chakshit Gaur
-"""
+Author: Chakshit Gaur
 
+Every page is described by data (the PAGES table below): its input fields, their allowed ranges and the saved
+model it uses. One generic function draws the form, validates it and shows the result.
+"""
 import pickle
 from pathlib import Path
 
@@ -13,28 +13,86 @@ from streamlit_option_menu import option_menu
 
 from validation import parse_inputs
 
-
 MODEL_DIR = Path(__file__).resolve().parent / 'saved model'
+DISCLAIMER = 'Educational tool only - not a medical diagnosis. Please consult a healthcare professional.'
 
 
-def show_input_errors(errors):
-    st.error('Please correct these fields:\n\n' + '\n'.join(f'- {e}' for e in errors))
+# --- field descriptions ---------------------------------------------------------------------------------
+def num(label, low=None, high=None):
+    """A free-text number field, optionally limited to low..high."""
+    return {'label': label, 'limits': None if low is None else (low, high)}
 
 
+def pick(label, options):
+    """A dropdown of readable options; the model gets the numeric code behind the chosen option."""
+    return {'label': label, 'options': options}
+
+
+YES_NO = {'No': 0, 'Yes': 1}
+
+PAGES = {
+    'Diabetes Prediction': {
+        'title': 'Diabetes Prediction using ML',
+        'button': 'Diabetes Test Result',
+        'model': 'diabetes_model.sav',
+        'columns': 3,
+        'positive': 'The person is diabetic',
+        'negative': 'The person is not diabetic',
+        # in the dataset a 0 here means "not measured": Glucose, BloodPressure, SkinThickness, Insulin, BMI
+        'zero_is_missing': {1, 2, 3, 4, 5},
+        'fields': [
+            num('Number of Pregnancies', 0, 20), num('Glucose Level', 1, 600), num('Blood Pressure value', 1, 300),
+            num('Skin Thickness value', 0, 100), num('Insulin Level', 0, 1000), num('BMI value', 1, 100),
+            num('Diabetes Pedigree Function value', 0, 3), num('Age of the Person', 1, 120),
+        ],
+    },
+    'Heart Disease Prediction': {
+        'title': 'Heart Disease Prediction using ML',
+        'button': 'Heart Disease Test Result',
+        'model': 'heart_disease_model.sav',
+        'columns': 3,
+        'positive': 'The person is having heart disease',
+        'negative': 'The person does not have any heart disease',
+        'zero_is_missing': set(),
+        'fields': [
+            num('Age', 1, 120),
+            pick('Sex', {'Female': 0, 'Male': 1}),
+            pick('Chest Pain types', {'Typical angina': 0, 'Atypical angina': 1, 'Non-anginal pain': 2,
+                                      'Asymptomatic': 3}),
+            num('Resting Blood Pressure', 50, 300),
+            num('Serum Cholestoral in mg/dl', 50, 700),
+            pick('Fasting Blood Sugar > 120 mg/dl', YES_NO),
+            pick('Resting Electrocardiographic results', {'Normal': 0, 'ST-T wave abnormality': 1,
+                                                          'Left ventricular hypertrophy': 2}),
+            num('Maximum Heart Rate achieved', 30, 250),
+            pick('Exercise Induced Angina', YES_NO),
+            num('ST depression induced by exercise', 0, 10),
+            pick('Slope of the peak exercise ST segment', {'Upsloping': 0, 'Flat': 1, 'Downsloping': 2}),
+            pick('Major vessels colored by flourosopy', {str(i): i for i in range(5)}),
+            pick('Thalassemia (thal)', {'Normal': 0, 'Fixed defect': 1, 'Reversable defect': 2, 'Other': 3}),
+        ],
+    },
+    'Parkinsons Prediction': {
+        'title': "Parkinson's Disease Prediction using ML",
+        'button': "Parkinson's Test Result",
+        'model': 'parkinsons_model.sav',
+        'columns': 5,
+        'positive': "The person has Parkinson's disease",
+        'negative': "The person does not have Parkinson's disease",
+        'zero_is_missing': set(),
+        'fields': [num(name) for name in (
+            'MDVP:Fo(Hz)', 'MDVP:Fhi(Hz)', 'MDVP:Flo(Hz)', 'MDVP:Jitter(%)', 'MDVP:Jitter(Abs)', 'MDVP:RAP',
+            'MDVP:PPQ', 'Jitter:DDP', 'MDVP:Shimmer', 'MDVP:Shimmer(dB)', 'Shimmer:APQ3', 'Shimmer:APQ5',
+            'MDVP:APQ', 'Shimmer:DDA', 'NHR', 'HNR', 'RPDE', 'DFA', 'spread1', 'spread2', 'D2', 'PPE')],
+    },
+}
+
+
+# --- helpers --------------------------------------------------------------------------------------------
 @st.cache_resource
 def load_model(filename):
     with open(MODEL_DIR / filename, 'rb') as f:
         return pickle.load(f)
-
-
-# loading the saved models
-try:
-    diabetes_model = load_model('diabetes_model.sav')
-    heart_disease_model = load_model('heart_disease_model.sav')
-    parkinsons_model = load_model('parkinsons_model.sav')
-except (OSError, pickle.UnpicklingError) as e:
-    st.error(f'Could not load the saved models from "{MODEL_DIR}": {e}')
-    st.stop()
 
 
 def describe(model, values, positive, negative):
@@ -49,283 +107,57 @@ def zeros_as_missing(values, indices):
     return [float('nan') if i in indices and v == 0 else v for i, v in enumerate(values)]
 
 
-def choice(label, options, key):
-    """A selectbox of readable options that returns the numeric code as text ('' while nothing is picked)."""
-    picked = st.selectbox(label, list(options), index=None, placeholder='Select...', key=key)
-    return '' if picked is None else str(options[picked])
+def show_input_errors(errors):
+    st.error('Please correct these fields:\n\n' + '\n'.join(f'- {e}' for e in errors))
 
 
-DISCLAIMER = 'Educational tool only - not a medical diagnosis. Please consult a healthcare professional.'
+def draw_field(field, key):
+    """Draw one input and return what the user entered as text ('' while empty)."""
+    if 'options' in field:
+        picked = st.selectbox(field['label'], list(field['options']), index=None, placeholder='Select...', key=key)
+        return '' if picked is None else str(field['options'][picked])
+    return st.text_input(field['label'], key=key)
 
 
-# sidebar for navigation
+def render(page_name):
+    page = PAGES[page_name]
+    st.title(page['title'])
+
+    columns = st.columns(page['columns'])
+    entered = {}
+    for i, field in enumerate(page['fields']):
+        with columns[i % page['columns']]:
+            entered[field['label']] = draw_field(field, f'{page_name}:{field["label"]}')
+
+    result_key = f'{page_name}:result'
+    if st.button(page['button']):
+        limits = {f['label']: f['limits'] for f in page['fields'] if f.get('limits')}
+        values, errors = parse_inputs(entered, limits)
+        if errors:
+            st.session_state.pop(result_key, None)
+            show_input_errors(errors)
+        else:
+            values = zeros_as_missing(values, page['zero_is_missing'])
+            text = describe(load_model(page['model']), values, page['positive'], page['negative'])
+            st.session_state[result_key] = (entered, text)
+
+    # keep showing the result only while the inputs are the ones it was computed from
+    saved = st.session_state.get(result_key)
+    if saved and saved[0] == entered:
+        st.success(saved[1])
+        st.caption(DISCLAIMER)
+
+
+# --- app ------------------------------------------------------------------------------------------------
+try:
+    for page in PAGES.values():
+        load_model(page['model'])
+except (OSError, pickle.UnpicklingError) as e:
+    st.error(f'Could not load the saved models from "{MODEL_DIR}": {e}')
+    st.stop()
+
 with st.sidebar:
-    
-    selected = option_menu('Multiple Disease Prediction System',
-                          
-                          ['Diabetes Prediction',
-                           'Heart Disease Prediction',
-                           'Parkinsons Prediction'],
-                          icons=['activity','heart','person'],
-                          default_index=0)
-    
-    
-DIABETES_LIMITS = {
-    'Number of Pregnancies': (0, 20), 'Glucose Level': (1, 600), 'Blood Pressure value': (1, 300),
-    'Skin Thickness value': (0, 100), 'Insulin Level': (0, 1000), 'BMI value': (1, 100),
-    'Diabetes Pedigree Function value': (0, 3), 'Age of the Person': (1, 120),
-}
+    selected = option_menu('Multiple Disease Prediction System', list(PAGES),
+                           icons=['activity', 'heart', 'person'], default_index=0)
 
-HEART_LIMITS = {
-    'Age': (1, 120), 'Resting Blood Pressure': (50, 300), 'Serum Cholestoral in mg/dl': (50, 700),
-    'Maximum Heart Rate achieved': (30, 250), 'ST depression induced by exercise': (0, 10),
-}
-
-SEX = {'Female': 0, 'Male': 1}
-CHEST_PAIN = {'Typical angina': 0, 'Atypical angina': 1, 'Non-anginal pain': 2, 'Asymptomatic': 3}
-YES_NO = {'No': 0, 'Yes': 1}
-RESTECG = {'Normal': 0, 'ST-T wave abnormality': 1, 'Left ventricular hypertrophy': 2}
-SLOPE = {'Upsloping': 0, 'Flat': 1, 'Downsloping': 2}
-VESSELS = {str(i): i for i in range(5)}
-THAL = {'Normal': 0, 'Fixed defect': 1, 'Reversable defect': 2, 'Other': 3}
-
-
-# Diabetes Prediction Page
-if (selected == 'Diabetes Prediction'):
-    
-    # page title
-    st.title('Diabetes Prediction using ML')
-    
-    
-    # getting the input data from the user
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        Pregnancies = st.text_input('Number of Pregnancies', key='f1')
-        
-    with col2:
-        Glucose = st.text_input('Glucose Level', key='f2')
-    
-    with col3:
-        BloodPressure = st.text_input('Blood Pressure value', key='f3')
-    
-    with col1:
-        SkinThickness = st.text_input('Skin Thickness value', key='f4')
-    
-    with col2:
-        Insulin = st.text_input('Insulin Level', key='f5')
-    
-    with col3:
-        BMI = st.text_input('BMI value', key='f6')
-    
-    with col1:
-        DiabetesPedigreeFunction = st.text_input('Diabetes Pedigree Function value', key='f7')
-    
-    with col2:
-        Age = st.text_input('Age of the Person', key='f8')
-    
-    
-    # code for Prediction
-    diab_diagnosis = ''
-    
-    # creating a button for Prediction
-    
-    if st.button('Diabetes Test Result'):
-        values, errors = parse_inputs({
-            'Number of Pregnancies': Pregnancies, 'Glucose Level': Glucose,
-            'Blood Pressure value': BloodPressure, 'Skin Thickness value': SkinThickness,
-            'Insulin Level': Insulin, 'BMI value': BMI,
-            'Diabetes Pedigree Function value': DiabetesPedigreeFunction, 'Age of the Person': Age,
-        }, DIABETES_LIMITS)
-        if errors:
-            show_input_errors(errors)
-        else:
-            # Glucose, BloodPressure, SkinThickness, Insulin, BMI: 0 means "not measured"
-            values = zeros_as_missing(values, {1, 2, 3, 4, 5})
-            diab_diagnosis = describe(diabetes_model, values, 'The person is diabetic', 'The person is not diabetic')
-
-    if diab_diagnosis:
-        st.success(diab_diagnosis)
-        st.caption(DISCLAIMER)
-
-
-
-
-# Heart Disease Prediction Page
-if (selected == 'Heart Disease Prediction'):
-    
-    # page title
-    st.title('Heart Disease Prediction using ML')
-    
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        age = st.text_input('Age', key='f9')
-        
-    with col2:
-        sex = choice('Sex', SEX, 'sex')
-        
-    with col3:
-        cp = choice('Chest Pain types', CHEST_PAIN, 'cp')
-        
-    with col1:
-        trestbps = st.text_input('Resting Blood Pressure', key='f12')
-        
-    with col2:
-        chol = st.text_input('Serum Cholestoral in mg/dl', key='f13')
-        
-    with col3:
-        fbs = choice('Fasting Blood Sugar > 120 mg/dl', YES_NO, 'fbs')
-        
-    with col1:
-        restecg = choice('Resting Electrocardiographic results', RESTECG, 'restecg')
-        
-    with col2:
-        thalach = st.text_input('Maximum Heart Rate achieved', key='f16')
-        
-    with col3:
-        exang = choice('Exercise Induced Angina', YES_NO, 'exang')
-        
-    with col1:
-        oldpeak = st.text_input('ST depression induced by exercise', key='f18')
-        
-    with col2:
-        slope = choice('Slope of the peak exercise ST segment', SLOPE, 'slope')
-        
-    with col3:
-        ca = choice('Major vessels colored by flourosopy', VESSELS, 'ca')
-        
-    with col1:
-        thal = choice('Thalassemia (thal)', THAL, 'thal')
-        
-        
-     
-      
-    # code for Prediction
-    heart_diagnosis = ''
-    
-    # creating a button for Prediction
-    
-    if st.button('Heart Disease Test Result'):
-        values, errors = parse_inputs({
-            'Age': age, 'Sex': sex, 'Chest Pain types': cp, 'Resting Blood Pressure': trestbps,
-            'Serum Cholestoral in mg/dl': chol, 'Fasting Blood Sugar > 120 mg/dl': fbs,
-            'Resting Electrocardiographic results': restecg, 'Maximum Heart Rate achieved': thalach,
-            'Exercise Induced Angina': exang, 'ST depression induced by exercise': oldpeak,
-            'Slope of the peak exercise ST segment': slope, 'Major vessels colored by flourosopy': ca,
-            'thal': thal,
-        }, HEART_LIMITS)
-        if errors:
-            show_input_errors(errors)
-        else:
-            heart_diagnosis = describe(heart_disease_model, values, 'The person is having heart disease',
-                                       'The person does not have any heart disease')
-
-    if heart_diagnosis:
-        st.success(heart_diagnosis)
-        st.caption(DISCLAIMER)
-        
-    
-    
-
-# Parkinson's Prediction Page
-if (selected == "Parkinsons Prediction"):
-    
-    # page title
-    st.title("Parkinson's Disease Prediction using ML")
-    
-    col1, col2, col3, col4, col5 = st.columns(5)  
-    
-    with col1:
-        fo = st.text_input('MDVP:Fo(Hz)', key='f22')
-        
-    with col2:
-        fhi = st.text_input('MDVP:Fhi(Hz)', key='f23')
-        
-    with col3:
-        flo = st.text_input('MDVP:Flo(Hz)', key='f24')
-        
-    with col4:
-        Jitter_percent = st.text_input('MDVP:Jitter(%)', key='f25')
-        
-    with col5:
-        Jitter_Abs = st.text_input('MDVP:Jitter(Abs)', key='f26')
-        
-    with col1:
-        RAP = st.text_input('MDVP:RAP', key='f27')
-        
-    with col2:
-        PPQ = st.text_input('MDVP:PPQ', key='f28')
-        
-    with col3:
-        DDP = st.text_input('Jitter:DDP', key='f29')
-        
-    with col4:
-        Shimmer = st.text_input('MDVP:Shimmer', key='f30')
-        
-    with col5:
-        Shimmer_dB = st.text_input('MDVP:Shimmer(dB)', key='f31')
-        
-    with col1:
-        APQ3 = st.text_input('Shimmer:APQ3', key='f32')
-        
-    with col2:
-        APQ5 = st.text_input('Shimmer:APQ5', key='f33')
-        
-    with col3:
-        APQ = st.text_input('MDVP:APQ', key='f34')
-        
-    with col4:
-        DDA = st.text_input('Shimmer:DDA', key='f35')
-        
-    with col5:
-        NHR = st.text_input('NHR', key='f36')
-        
-    with col1:
-        HNR = st.text_input('HNR', key='f37')
-        
-    with col2:
-        RPDE = st.text_input('RPDE', key='f38')
-        
-    with col3:
-        DFA = st.text_input('DFA', key='f39')
-        
-    with col4:
-        spread1 = st.text_input('spread1', key='f40')
-        
-    with col5:
-        spread2 = st.text_input('spread2', key='f41')
-        
-    with col1:
-        D2 = st.text_input('D2', key='f42')
-        
-    with col2:
-        PPE = st.text_input('PPE', key='f43')
-        
-    
-    
-    # code for Prediction
-    parkinsons_diagnosis = ''
-    
-    # creating a button for Prediction    
-    if st.button("Parkinson's Test Result"):
-        values, errors = parse_inputs({
-            'MDVP:Fo(Hz)': fo, 'MDVP:Fhi(Hz)': fhi, 'MDVP:Flo(Hz)': flo,
-            'MDVP:Jitter(%)': Jitter_percent, 'MDVP:Jitter(Abs)': Jitter_Abs, 'MDVP:RAP': RAP,
-            'MDVP:PPQ': PPQ, 'Jitter:DDP': DDP, 'MDVP:Shimmer': Shimmer, 'MDVP:Shimmer(dB)': Shimmer_dB,
-            'Shimmer:APQ3': APQ3, 'Shimmer:APQ5': APQ5, 'MDVP:APQ': APQ, 'Shimmer:DDA': DDA,
-            'NHR': NHR, 'HNR': HNR, 'RPDE': RPDE, 'DFA': DFA, 'spread1': spread1, 'spread2': spread2,
-            'D2': D2, 'PPE': PPE,
-        })
-        if errors:
-            show_input_errors(errors)
-        else:
-            # the saved model is a scaler + SVC pipeline, so raw measurements go straight in
-            parkinsons_diagnosis = describe(parkinsons_model, values, "The person has Parkinson's disease",
-                                            "The person does not have Parkinson's disease")
-
-    if parkinsons_diagnosis:
-        st.success(parkinsons_diagnosis)
-        st.caption(DISCLAIMER)
-
-
+render(selected)

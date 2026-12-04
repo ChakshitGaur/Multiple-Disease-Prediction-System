@@ -5,10 +5,10 @@ Run:  python train_parkinsons.py
 The model is a pipeline: StandardScaler followed by logistic regression, so the app can pass raw measurements
 straight to `predict` / `predict_proba`.
 
-The dataset has 195 recordings of only 32 people (about 6 each). A random split would put recordings of the same
-person in both the training and the test set and overstate the accuracy, so evaluation here is a 5-fold
-cross-validation that keeps every person entirely on one side (grouped by the `name` column). Healthy people are only 25% of the rows, so the classes are
-weighted to compensate.
+The dataset has 195 recordings of only 32 people (about 6 each). A random split would put recordings of the
+same person in both the training and the test set and overstate the accuracy, so evaluation here is a 5-fold
+cross-validation that keeps every person entirely on one side (grouped by the `name` column). Healthy people
+are only 25% of the rows, so the classes are weighted to compensate.
 """
 import pickle
 from pathlib import Path

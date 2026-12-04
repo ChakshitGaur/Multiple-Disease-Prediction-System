@@ -36,11 +36,14 @@ Multiple-Disease-Prediction-System/
 │
 ├── tests/
 ├── .github/workflows/tests.yml
-├── disease.py
+├── disease.py          # Streamlit app (pages are described by data)
 ├── validation.py
 ├── train_models.py
 ├── train_parkinsons.py
 ├── requirements.txt
+├── Dockerfile
+├── ruff.toml
+├── .streamlit/config.toml
 ├── .gitignore
 └── README.md
 ```
@@ -64,6 +67,13 @@ streamlit run disease.py
 ```
 
 The application will open in your web browser. You can select a disease prediction module and enter the required medical information to receive a prediction.
+
+## 🐳 Docker
+
+```bash
+docker build -t disease-prediction .
+docker run -p 8501:8501 disease-prediction
+```
 
 ## 🧪 Tests
 

@@ -179,7 +179,6 @@ def test_heart_page_requires_every_choice_and_then_predicts(monkeypatch):
 def test_diabetes_zero_means_not_measured(monkeypatch):
     """Insulin 0 / skin thickness 0 are 'missing' in the data, so they must not be treated as real readings."""
     model = load("diabetes")
-    row = [6, 148, 72, 35, 0, 33.6, 0.627, 50]
     filled = [6, 148, 72, 35, float("nan"), 33.6, 0.627, 50]
     assert model.predict_proba([filled]).shape == (1, 2)  # NaN is handled by the pipeline's imputer
     at = run_page(monkeypatch, "Diabetes Prediction")
@@ -194,3 +193,28 @@ def test_parkinsons_page_rejects_non_numbers(monkeypatch):
         box.input("abc")
     at.button[0].click().run()
     assert not at.exception and "not a number" in at.error[0].value
+
+
+def test_result_stays_while_inputs_are_unchanged_and_clears_when_edited(monkeypatch):
+    at = run_page(monkeypatch, "Diabetes Prediction")
+    fill(at, DIABETES)
+    at.button[0].click().run()
+    assert at.success
+    at.run()  # an unrelated rerun keeps the result
+    assert at.success
+    by_label(at.text_input, "Age of the Person").input("51").run()
+    assert not at.success  # the old result no longer matches what is on screen
+
+
+def test_missing_model_file_shows_an_error(monkeypatch, tmp_path):
+    import shutil
+
+    import streamlit as st
+    st.cache_resource.clear()  # models loaded by earlier tests are cached for the whole process
+    shutil.copytree(ROOT, tmp_path / "app", ignore=shutil.ignore_patterns(".git", "__pycache__", "*.sav"))
+    monkeypatch.chdir(tmp_path / "app")
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(tmp_path / "app" / "disease.py"), default_timeout=60).run()
+    assert not at.exception
+    assert at.error and "Could not load the saved models" in at.error[0].value
+    st.cache_resource.clear()
