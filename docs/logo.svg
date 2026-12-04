@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Multiple Disease Prediction logo">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e11d48"/><stop offset="1" stop-color="#be123c"/></linearGradient></defs>
+  <rect width="256" height="256" rx="58" fill="url(#g)"/>
+  <path d="M128 208C70 164 44 130 44 96a40 40 0 0 1 84-14 40 40 0 0 1 84 14c0 34-26 68-84 112z" fill="#ffffff"/>
+  <path d="M60 124h40l14-30 24 56 16-34h42" fill="none" stroke="#be123c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
