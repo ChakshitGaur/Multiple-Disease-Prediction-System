@@ -1,6 +1,6 @@
 streamlit>=1.40
 streamlit-option-menu>=0.4
-scikit-learn>=1.8,<2
+scikit-learn>=1.9.1,<2
 numpy
 pandas
 skops>=0.11
