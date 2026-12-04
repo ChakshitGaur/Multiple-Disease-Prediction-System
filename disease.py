@@ -80,6 +80,8 @@ PAGES = {
         'positive': "The person has Parkinson's disease",
         'negative': "The person does not have Parkinson's disease",
         'zero_is_missing': set(),
+        'note': ('Low reliability: this model was trained on recordings of only 32 people and, validated on unseen '
+                 'people, is right about 7 times in 10 and often mislabels healthy voices. Treat it as a demo.'),
         'fields': [num(name) for name in (
             'MDVP:Fo(Hz)', 'MDVP:Fhi(Hz)', 'MDVP:Flo(Hz)', 'MDVP:Jitter(%)', 'MDVP:Jitter(Abs)', 'MDVP:RAP',
             'MDVP:PPQ', 'Jitter:DDP', 'MDVP:Shimmer', 'MDVP:Shimmer(dB)', 'Shimmer:APQ3', 'Shimmer:APQ5',
@@ -121,6 +123,8 @@ def draw_field(field, key):
 def render(page_name):
     page = PAGES[page_name]
     st.title(page['title'])
+    if page.get('note'):
+        st.warning(page['note'])
 
     columns = st.columns(page['columns'])
     entered = {}

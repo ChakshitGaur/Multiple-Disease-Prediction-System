@@ -239,3 +239,8 @@ def test_model_loader_refuses_pickles_and_unexpected_types(tmp_path):
     sio.dump(TfidfVectorizer(dtype=float, tokenizer=str.split, token_pattern=None), odd)
     with pytest.raises(ValueError, match="unexpected types"):
         load_model(odd)
+
+
+def test_parkinsons_page_warns_about_low_reliability(monkeypatch):
+    at = run_page(monkeypatch, "Parkinsons Prediction")
+    assert at.warning and "Low reliability" in at.warning[0].value
