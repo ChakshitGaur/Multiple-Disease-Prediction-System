@@ -8,7 +8,6 @@ Created on Thurs May 04 14:24:51 2023
 import pickle
 from pathlib import Path
 
-import numpy as np
 import streamlit as st
 from streamlit_option_menu import option_menu
 
@@ -38,10 +37,25 @@ except (OSError, pickle.UnpicklingError) as e:
     st.stop()
 
 
+def describe(model, values, positive, negative):
+    """Predict one row and word the result with the model's probability of the positive class."""
+    chance = model.predict_proba([values])[0][1]
+    verdict = positive if model.predict([values])[0] == 1 else negative
+    return f'{verdict} (estimated probability {chance:.0%})'
+
+
+def zeros_as_missing(values, indices):
+    """A 0 in these measurements means "not measured" in the training data; the model fills it in itself."""
+    return [float('nan') if i in indices and v == 0 else v for i, v in enumerate(values)]
+
+
 def choice(label, options, key):
     """A selectbox of readable options that returns the numeric code as text ('' while nothing is picked)."""
     picked = st.selectbox(label, list(options), index=None, placeholder='Select...', key=key)
     return '' if picked is None else str(options[picked])
+
+
+DISCLAIMER = 'Educational tool only - not a medical diagnosis. Please consult a healthcare professional.'
 
 
 # sidebar for navigation
@@ -126,15 +140,13 @@ if (selected == 'Diabetes Prediction'):
         if errors:
             show_input_errors(errors)
         else:
-            diab_prediction = diabetes_model.predict([values])
-
-            if (diab_prediction[0] == 1):
-              diab_diagnosis = 'The person is diabetic'
-            else:
-              diab_diagnosis = 'The person is not diabetic'
+            # Glucose, BloodPressure, SkinThickness, Insulin, BMI: 0 means "not measured"
+            values = zeros_as_missing(values, {1, 2, 3, 4, 5})
+            diab_diagnosis = describe(diabetes_model, values, 'The person is diabetic', 'The person is not diabetic')
 
     if diab_diagnosis:
         st.success(diab_diagnosis)
+        st.caption(DISCLAIMER)
 
 
 
@@ -206,15 +218,12 @@ if (selected == 'Heart Disease Prediction'):
         if errors:
             show_input_errors(errors)
         else:
-            heart_prediction = heart_disease_model.predict([np.array(values, dtype=float)])
-
-            if (heart_prediction[0] == 1):
-              heart_diagnosis = 'The person is having heart disease'
-            else:
-              heart_diagnosis = 'The person does not have any heart disease'
+            heart_diagnosis = describe(heart_disease_model, values, 'The person is having heart disease',
+                                       'The person does not have any heart disease')
 
     if heart_diagnosis:
         st.success(heart_diagnosis)
+        st.caption(DISCLAIMER)
         
     
     
@@ -312,14 +321,11 @@ if (selected == "Parkinsons Prediction"):
             show_input_errors(errors)
         else:
             # the saved model is a scaler + SVC pipeline, so raw measurements go straight in
-            parkinsons_prediction = parkinsons_model.predict([values])
-
-            if (parkinsons_prediction[0] == 1):
-              parkinsons_diagnosis = "The person has Parkinson's disease"
-            else:
-              parkinsons_diagnosis = "The person does not have Parkinson's disease"
+            parkinsons_diagnosis = describe(parkinsons_model, values, "The person has Parkinson's disease",
+                                            "The person does not have Parkinson's disease")
 
     if parkinsons_diagnosis:
         st.success(parkinsons_diagnosis)
+        st.caption(DISCLAIMER)
 
 

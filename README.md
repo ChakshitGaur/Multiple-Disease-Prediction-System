@@ -73,21 +73,17 @@ python -m pytest -q
 
 The same tests run on every push via GitHub Actions (`.github/workflows/tests.yml`). The tests check the form parsing, that each saved model still predicts sensibly on its dataset, and that empty, non-numeric (`nan`, `inf`) and out-of-range input shows a message instead of crashing.
 
-🔁 Retraining the Parkinson's model
-python train_parkinsons.py
-This trains a StandardScaler + linear SVC pipeline on dataset/parkinsons.csv (80/20 stratified split, about 90% accuracy on the held-out 20%) and saves it to saved model/parkinsons_model.sav. The scaler is stored inside the model, so the app passes raw measurements straight in.
+## 🔁 Retraining the models
 
-🔁 Retraining the diabetes and heart models
-python train_models.py
-This retrains both with the installed scikit-learn (a linear SVC for diabetes, logistic regression for heart disease; 80/20 stratified split, about 77% and 80% accuracy on the held-out 20%) and saves them to saved model/. Run it again after upgrading scikit-learn: a model pickled by another version makes scikit-learn warn that its results "might be invalid", and the tests fail if that warning appears.
+```bash
+python train_models.py        # diabetes + heart disease
+python train_parkinsons.py    # Parkinson's
+```
 
-📌 Features
-- Simple and user-friendly interface
-- Prediction for multiple diseases
-- Separate machine learning models for each disease
-- Pre-trained models included in the project
-- Interactive web application using Streamlit
-- Easy to run locally and deploy online
+All three models are scikit-learn pipelines ending in logistic regression, so the app shows an estimated probability with each result.
 
-## 👨‍💻 Author
-**Chakshit Gaur**
+- **Diabetes:** a `0` in Glucose, Blood Pressure, Skin Thickness, Insulin or BMI means "not measured" in the dataset (374 of 768 Insulin values). Those zeros are treated as missing and filled with the median, in training and in the app. Classes are weighted so more diabetic people are caught (cross-validated recall about 0.70).
+- **Heart disease:** about 79% accuracy on a held-out 20%, cross-validated recall about 0.88.
+- **Parkinson's:** the data has 195 recordings of only 32 people, so evaluation is a 5-fold cross-validation grouped by person (about 71% accuracy; healthy people are recognised only about half the time). The earlier ~90% figure came from a random split that leaked the same person into train and test.
+
+Run these again after upgrading scikit-learn: a model pickled by another version makes scikit-learn warn that its results "might be invalid", and the tests fail if that warning appears.
