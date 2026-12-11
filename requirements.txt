@@ -1,6 +1,7 @@
-streamlit>=1.67.0
+streamlit>=1.68.0
 streamlit-option-menu>=0.4
-scikit-learn>=1.9.1,<2
+# The saved models were trained with scikit-learn 1.9.x and do not load on 1.10. Retrain (train_models.py, train_parkinsons.py) before raising this limit.
+scikit-learn>=1.9.1,<1.10
 numpy
 pandas
 skops>=0.16.0
